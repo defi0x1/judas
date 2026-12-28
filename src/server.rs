@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use tower_http::services::{ServeDir, ServeFile};
 
 use crate::{
-    game::{Fault, Game, Kind, NO_PLAYER, Phase, Player, Table},
+    game::{Fault, Game, Kind, NO_PLAYER, NO_TABLE, Phase, Player, Table},
     rules::Vote,
 };
 
@@ -65,6 +65,9 @@ pub fn router(app: Shared, web: &Path) -> Router {
         .route("/tables/{id}/vote", post(vote))
         .route("/tables/{id}/chat", post(chat))
         .fallback(|| async { Fault(StatusCode::NOT_FOUND, "No such API call.") })
+        .method_not_allowed_fallback(|| async {
+            Fault(StatusCode::METHOD_NOT_ALLOWED, "No such API call.")
+        })
         .layer(DefaultBodyLimit::max(4 * 1024))
         .with_state(app);
     Router::new()
@@ -90,6 +93,19 @@ impl FromRequestParts<Shared> for User {
             .and_then(|v| v.to_str().ok()?.strip_prefix("Bearer "))
             .unwrap_or_default();
         app.game.lock().unwrap().who(token).map(User)
+    }
+}
+
+/// The table id in the address.
+struct Id(String);
+
+impl FromRequestParts<Shared> for Id {
+    type Rejection = Fault;
+    async fn from_request_parts(parts: &mut Parts, app: &Shared) -> Result<Self, Fault> {
+        UrlPath::from_request_parts(parts, app)
+            .await
+            .map(|UrlPath(id)| Id(id))
+            .map_err(|_| NO_TABLE)
     }
 }
 
@@ -139,17 +155,10 @@ async fn open_private(State(app): State<Shared>, User(me): User) -> Reply {
     Ok(Json(table_view(&game, &id, Some(&me))))
 }
 
-async fn table(
-    State(app): State<Shared>,
-    UrlPath(id): UrlPath<String>,
-    user: Result<User, Fault>,
-) -> Reply {
+async fn table(State(app): State<Shared>, Id(id): Id, user: Result<User, Fault>) -> Reply {
     let game = app.game.lock().unwrap();
     if !game.tables.contains_key(&id) {
-        return Err(Fault(
-            StatusCode::NOT_FOUND,
-            "This table does not exist or has closed.",
-        ));
+        return Err(NO_TABLE);
     }
     Ok(Json(table_view(
         &game,
@@ -158,13 +167,13 @@ async fn table(
     )))
 }
 
-async fn sit(State(app): State<Shared>, UrlPath(id): UrlPath<String>, User(me): User) -> Reply {
+async fn sit(State(app): State<Shared>, Id(id): Id, User(me): User) -> Reply {
     let mut game = app.game.lock().unwrap();
     game.sit(&me, &id, now_ms())?;
     Ok(Json(table_view(&game, &id, Some(&me))))
 }
 
-async fn leave(State(app): State<Shared>, UrlPath(id): UrlPath<String>, User(me): User) -> Reply {
+async fn leave(State(app): State<Shared>, Id(id): Id, User(me): User) -> Reply {
     let mut game = app.game.lock().unwrap();
     game.leave(&me, &id)?;
     Ok(Json(me_view(&game, &me)?))
@@ -175,12 +184,7 @@ struct Cast {
     vote: Vote,
 }
 
-async fn vote(
-    State(app): State<Shared>,
-    UrlPath(id): UrlPath<String>,
-    User(me): User,
-    Body(b): Body<Cast>,
-) -> Reply {
+async fn vote(State(app): State<Shared>, Id(id): Id, User(me): User, Body(b): Body<Cast>) -> Reply {
     let mut game = app.game.lock().unwrap();
     game.vote(&me, &id, b.vote, now_ms())?;
     Ok(Json(table_view(&game, &id, Some(&me))))
@@ -191,12 +195,7 @@ struct Say {
     text: String,
 }
 
-async fn chat(
-    State(app): State<Shared>,
-    UrlPath(id): UrlPath<String>,
-    User(me): User,
-    Body(b): Body<Say>,
-) -> Reply {
+async fn chat(State(app): State<Shared>, Id(id): Id, User(me): User, Body(b): Body<Say>) -> Reply {
     let mut game = app.game.lock().unwrap();
     game.chat(&me, &id, &b.text, now_ms())?;
     Ok(Json(table_view(&game, &id, Some(&me))))
@@ -444,6 +443,14 @@ mod tests {
         let (_, me) = call(&r, &tokens[0], "GET", "/api/me", "").await;
         assert!(me.contains(r#""balance":12000"#), "{me}");
         assert_eq!(call(&r, "", "GET", "/api/tables/nope", "").await.0, 404);
-        assert_eq!(call(&r, "", "GET", "/api/nope", "").await.0, 404);
+        for (method, path, status) in [
+            ("GET", "/api/nope", 404),
+            ("GET", "/api/tables/%FF", 404),
+            ("DELETE", "/api/lobby", 405),
+        ] {
+            let (s, body) = call(&r, "", method, path, "").await;
+            assert_eq!(s, status);
+            assert!(body.starts_with(r#"{"error":"#), "{path}: {body}");
+        }
     }
 }

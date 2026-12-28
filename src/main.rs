@@ -2,7 +2,7 @@ mod game;
 mod rules;
 mod server;
 
-use std::{env, error::Error, fs, path::Path, sync::Arc, time::Duration};
+use std::{env, error::Error, fs, io::Write, path::Path, sync::Arc, time::Duration};
 
 use game::{Config, Game};
 use server::{App, now_ms};
@@ -63,7 +63,10 @@ fn load(path: &Path, config: Config) -> Result<Game, Fail> {
 /// Writes to a second file first, so a crash never leaves half a save.
 fn save(game: &Game, path: &Path) -> Result<(), Fail> {
     let partial = path.with_extension("tmp");
-    fs::write(&partial, serde_json::to_vec(game)?)?;
+    let mut file = fs::File::create(&partial)?;
+    file.write_all(&serde_json::to_vec(game)?)?;
+    // On disk before it replaces the old save, so a power cut leaves one or the other.
+    file.sync_all()?;
     fs::rename(&partial, path)?;
     Ok(())
 }

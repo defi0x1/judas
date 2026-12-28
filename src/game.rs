@@ -103,7 +103,7 @@ fn bad<T>(message: &'static str) -> Res<T> {
 }
 
 pub const NO_PLAYER: Fault = Fault(StatusCode::UNAUTHORIZED, "Pick a name to take a seat.");
-const NO_TABLE: Fault = Fault(
+pub const NO_TABLE: Fault = Fault(
     StatusCode::NOT_FOUND,
     "This table does not exist or has closed.",
 );
