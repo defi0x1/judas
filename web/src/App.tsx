@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError, api, getToken, setToken, whenSignedOut } from "./api";
 import { syncClock, usePath, usePoll } from "./hooks";
 import { How } from "./How";
 import { LobbyPage } from "./LobbyPage";
 import { amount, isAddress } from "./logic";
+import { SignIn } from "./SignIn";
 import { TablePage } from "./TablePage";
 import { Icon, Link, Offline, Portrait, type Shell } from "./ui";
 
@@ -12,7 +13,7 @@ type Action = () => Promise<void>;
 export function App() {
   const path = usePath();
   const [token, showToken] = useState(getToken);
-  /** Open sign-in dialog, with what to do once a name is chosen. */
+  /** Open sign-in dialog, with what to do once signed in. */
   const [signIn, setSignIn] = useState<{ then: Action | null } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,6 +52,12 @@ export function App() {
     if (then) void run(then);
   };
 
+  const signOut = async () => {
+    await api.logout().catch(() => {}); // The next sign-in ends this session anyway.
+    setToken(null);
+    showToken(null);
+  };
+
   const shell: Shell = { lobby: lobby.data, me: me.data, busy, run: (a) => void run(a), refreshMe: me.refresh };
   const player = me.data;
   const stake = lobby.data?.config.stake;
@@ -80,14 +87,21 @@ export function App() {
             </button>
           )}
           {player ? (
-            <span className="wallet" title={`${player.name}, play $JUDAS balance`}>
-              <Portrait id={player.id} />
-              <span className="wallet-name">{player.name}</span>
-              <Icon name="coin" />
-              <b className="num">{amount(player.balance)}</b>
-            </span>
+            <details className="account" key={path}>
+              <summary className="wallet" aria-label={`${player.name}, ${amount(player.balance)} play $JUDAS. Account menu`}>
+                <Portrait id={player.id} />
+                <span className="wallet-name">{player.name}</span>
+                <Icon name="coin" />
+                <b className="num">{amount(player.balance)}</b>
+              </summary>
+              <div className="panel account-menu">
+                <b>{player.name}</b>
+                {player.wallet && <span className="muted">Wallet {player.wallet.slice(0, 4)}…{player.wallet.slice(-4)}</span>}
+                <button className="btn" onClick={() => void signOut()}>Disconnect</button>
+              </div>
+            </details>
           ) : (
-            !token && <button className="btn main" onClick={() => setSignIn({ then: null })}>Sign in</button>
+            !token && <button className="btn main" onClick={() => setSignIn({ then: null })}>Connect wallet</button>
           )}
         </div>
       </header>
@@ -127,41 +141,5 @@ export function App() {
       )}
       {signIn && <SignIn onClose={() => setSignIn(null)} onJoined={(t) => joined(t, signIn.then)} />}
     </>
-  );
-}
-
-function SignIn({ onClose, onJoined }: { onClose: () => void; onJoined: (token: string) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => dialog.current?.showModal(), []);
-
-  const join = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      onJoined((await api.join(name.trim().normalize("NFC"))).token);
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "That didn't work. Try again.");
-      setBusy(false);
-    }
-  };
-
-  return (
-    <dialog ref={dialog} className="sign-in" onClose={onClose} aria-labelledby="sign-in-title">
-      <form onSubmit={(e) => { e.preventDefault(); void join(); }}>
-        <button type="button" className="close" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
-        <h2 id="sign-in-title">Pick a name</h2>
-        <p>It's free. You start with play $JUDAS, and there is nothing to connect.</p>
-        <label htmlFor="name">Name</label>
-        <input
-          id="name" value={name} onChange={(e) => setName(e.target.value)} autoFocus required
-          autoComplete="off" spellCheck={false} aria-describedby={error ? "name-error" : undefined}
-        />
-        {error && <p id="name-error" className="bad" role="alert">{error}</p>}
-        <button className="btn main big" disabled={busy || !name.trim()}>Take this name</button>
-      </form>
-    </dialog>
   );
 }

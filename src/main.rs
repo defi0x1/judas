@@ -1,6 +1,7 @@
 mod game;
 mod rules;
 mod server;
+mod wallet;
 
 use std::{env, error::Error, fs, io::Write, path::Path, sync::Arc, time::Duration};
 
@@ -33,10 +34,24 @@ fn config() -> Result<Config, Fail> {
         final_offset_ms: number("FINAL_AT_MIN", d.final_offset_ms / 60_000, 0)? * 60_000,
         chest_seed: number("CHEST_SEED", d.chest_seed, 0)?,
         bots: number("BOTS", 1, 0)? != 0,
+        site_url: site_url(d.site_url)?,
         mint: text("JUDAS_MINT"),
         team_wallet: text("TEAM_WALLET"),
         ..d
     })
+}
+
+fn site_url(default: String) -> Result<String, Fail> {
+    let url = text("SITE_URL").unwrap_or(default);
+    let url = url.trim().trim_end_matches('/');
+    let host = url
+        .strip_prefix("https://")
+        .or(url.strip_prefix("http://"))
+        .unwrap_or_default();
+    if host.is_empty() || host.contains('/') {
+        return Err(format!("SITE_URL must look like https://example.com, not {url:?}").into());
+    }
+    Ok(url.into())
 }
 
 fn load(path: &Path, config: Config) -> Result<Game, Fail> {

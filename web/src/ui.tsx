@@ -8,7 +8,7 @@ export type Shell = {
   lobby: Lobby | null;
   me: Me | null;
   busy: boolean;
-  /** Runs an action, asking for a name first if needed, and shows what went wrong. */
+  /** Runs an action, asking for a wallet first if needed, and shows what went wrong. */
   run: (action: () => Promise<void>) => void;
   refreshMe: () => void;
 };

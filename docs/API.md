@@ -7,7 +7,9 @@ Errors are `{"error": "sentence for the player"}` with a 4xx status, or 503 when
 
 | Call | Body | Returns |
 |---|---|---|
-| `POST /api/join` | `{"name": "Peter"}` | `{"token": "...", "me": Me}` |
+| `POST /api/challenge` | `{"wallet": "<address>"}` | `{"nonce": "...", "message": "...", "new": true}`: the text to sign, good for 5 minutes |
+| `POST /api/login` | `{"wallet", "nonce", "signature", "name"}` | `{"token": "...", "me": Me}`: `signature` is the 64 bytes as a list of numbers. `name` is needed only when `new` is true, and it stays |
+| `POST /api/logout` | | `{}` |
 | `GET /api/me` | | `Me` |
 | `GET /api/lobby` | | `Lobby` |
 | `GET /api/tables/:id` | | `Table` (token optional, fills `my_vote`) |
@@ -24,6 +26,7 @@ type Vote = "loyal" | "betray";
 type Player = { id: string; name: string; bot: boolean };
 
 type Me = Player & {
+  wallet: string | null;       // only ever shown to its owner
   balance: number;
   table: string | null;        // regular table you are seated at (open or voting)
   final_table: string | null;  // final in progress that you must vote in
@@ -78,6 +81,12 @@ An open table that has not filled after 15 minutes closes and refunds everyone.
 If everyone at a table betrays, 25% is burned and 75% goes to the chest.
 During a final its `pot` holds the chest and `lobby.chest` starts again from 0. If fewer players than seats qualify, or the chest is empty, there is no final and everything rolls over.
 Names are 2 to 16 characters and unique, ignoring case.
+
+## Signing in
+
+The wallet signs the text from `/api/challenge` exactly as sent. It follows Sign In With Solana, so wallets can warn when the site in the text is not the site in the browser. The server checks the ed25519 signature. A nonce works once.
+A refused name can be sent again with the same signature. `410` means the text has expired.
+Each wallet is one player with one session: signing in elsewhere ends the old one.
 
 ## Checking a seal
 

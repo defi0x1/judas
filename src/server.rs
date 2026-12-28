@@ -20,6 +20,7 @@ use tower_http::services::{ServeDir, ServeFile};
 use crate::{
     game::{Fault, Game, Kind, NO_PLAYER, NO_TABLE, Phase, Player, Table},
     rules::Vote,
+    wallet::{Challenges, message},
 };
 
 /// The lobby is the same for everyone, so it is rebuilt at most twice a second.
@@ -27,6 +28,7 @@ const LOBBY_CACHE_MS: u64 = 500;
 
 pub struct App {
     pub game: Mutex<Game>,
+    challenges: Mutex<Challenges>,
     lobby: Mutex<(u64, String)>,
 }
 type Shared = Arc<App>;
@@ -36,6 +38,7 @@ impl App {
     pub fn new(game: Game) -> Shared {
         Arc::new(App {
             game: Mutex::new(game),
+            challenges: Mutex::default(),
             lobby: Mutex::new((0, String::new())),
         })
     }
@@ -50,7 +53,9 @@ pub fn now_ms() -> u64 {
 
 pub fn router(app: Shared, web: &Path) -> Router {
     let api = Router::new()
-        .route("/join", post(join))
+        .route("/challenge", post(challenge))
+        .route("/login", post(login))
+        .route("/logout", post(logout))
         .route(
             "/me",
             get(|State(a): State<Shared>, u: User| async move { me(&a, &u.0) }),
@@ -123,14 +128,47 @@ impl<T: DeserializeOwned> FromRequest<Shared> for Body<T> {
 }
 
 #[derive(Deserialize)]
-struct Join {
-    name: String,
+struct Ask {
+    wallet: String,
 }
 
-async fn join(State(app): State<Shared>, Body(b): Body<Join>) -> Reply {
+async fn challenge(State(app): State<Shared>, Body(b): Body<Ask>) -> Reply {
+    let nonce = app.challenges.lock().unwrap().issue(&b.wallet, now_ms())?;
+    let game = app.game.lock().unwrap();
+    Ok(Json(json!({
+        "nonce": nonce,
+        "message": message(&game.config.site_url, &b.wallet, &nonce),
+        "new": game.wallet_player(&b.wallet).is_none(),
+    })))
+}
+
+#[derive(Deserialize)]
+struct Login {
+    wallet: String,
+    nonce: String,
+    signature: Vec<u8>,
+    name: Option<String>,
+}
+
+async fn login(State(app): State<Shared>, Body(b): Body<Login>) -> Reply {
+    let mut challenges = app.challenges.lock().unwrap();
     let mut game = app.game.lock().unwrap();
-    let (token, id) = game.join(&b.name)?;
+    challenges.check(
+        &game.config.site_url,
+        &b.wallet,
+        &b.nonce,
+        &b.signature,
+        now_ms(),
+    )?;
+    // A name that is refused leaves the nonce valid, so nobody has to sign twice.
+    let (token, id) = game.login(&b.wallet, b.name.as_deref())?;
+    challenges.used(&b.nonce);
     Ok(Json(json!({ "token": token, "me": me_view(&game, &id)? })))
+}
+
+async fn logout(State(app): State<Shared>, User(me): User) -> Json<Value> {
+    app.game.lock().unwrap().logout(&me);
+    Json(json!({}))
 }
 
 fn me(app: &App, id: &str) -> Reply {
@@ -231,6 +269,7 @@ fn me_view(game: &Game, id: &str) -> Result<Value, Fault> {
     Ok(merged(
         who(p),
         json!({
+            "wallet": p.wallet,
             "balance": p.balance,
             "table": p.table,
             "final_table": final_table,
@@ -356,6 +395,7 @@ mod tests {
     use super::*;
     use crate::game::Config;
     use axum::body::Body as HttpBody;
+    use ed25519_dalek::{Signer, SigningKey};
     use http_body_util::BodyExt;
     use tower::ServiceExt;
 
@@ -382,16 +422,26 @@ mod tests {
         let app = App::new(Game::new(config, now_ms()));
         let r = router(app.clone(), Path::new("missing"));
 
-        let mut tokens = vec![];
-        for i in 0..5 {
-            let (s, body) = call(
-                &r,
-                "",
-                "POST",
-                "/api/join",
-                &format!(r#"{{"name":"P{i}"}}"#),
-            )
-            .await;
+        let (mut tokens, mut wallets) = (vec![], vec![]);
+        for i in 0..5u8 {
+            let key = SigningKey::from_bytes(&[i + 1; 32]);
+            let wallet = bs58::encode(key.verifying_key().as_bytes()).into_string();
+            let ask = json!({ "wallet": wallet }).to_string();
+            let (_, body) = call(&r, "", "POST", "/api/challenge", &ask).await;
+            let c: Value = serde_json::from_str(&body).unwrap();
+            assert_eq!(c["new"], true);
+            let signed = key.sign(c["message"].as_str().unwrap().as_bytes());
+            let mut login = json!({
+                "wallet": wallet,
+                "nonce": c["nonce"],
+                "signature": signed.to_bytes().to_vec(),
+                "name": "",
+            });
+            let refused = call(&r, "", "POST", "/api/login", &login.to_string()).await;
+            assert_eq!(refused.0, 400);
+            login["name"] = json!(format!("P{i}"));
+            let (s, body) = call(&r, "", "POST", "/api/login", &login.to_string()).await;
+            wallets.push(wallet);
             assert_eq!(s, 200, "{body}");
             let v: Value = serde_json::from_str(&body).unwrap();
             tokens.push(v["token"].as_str().unwrap().to_string());
@@ -440,6 +490,10 @@ mod tests {
         }
         let (_, seen) = call(&r, "", "GET", &url, "").await;
         assert!(seen.contains("lone_judas") && seen.contains(&nonce));
+        assert!(
+            wallets.iter().all(|w| !seen.contains(w)),
+            "wallets stay private"
+        );
         let (_, me) = call(&r, &tokens[0], "GET", "/api/me", "").await;
         assert!(me.contains(r#""balance":12000"#), "{me}");
         assert_eq!(call(&r, "", "GET", "/api/tables/nope", "").await.0, 404);

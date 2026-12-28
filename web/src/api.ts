@@ -3,6 +3,7 @@ export type Vote = "loyal" | "betray";
 export type Player = { id: string; name: string; bot: boolean };
 
 export type Me = Player & {
+  wallet: string | null; // only ever shown to its owner
   balance: number;
   table: string | null; // regular table you are seated at (open or voting)
   final_table: string | null; // final in progress that you must vote in
@@ -48,6 +49,8 @@ export type Result = {
   votes: { player: string; vote: Vote; nonce: string | null; delta: number }[]; // delta: balance change for this table
   burned: number; to_chest: number; ended_at: number;
 };
+
+export type Challenge = { nonce: string; message: string; new: boolean };
 
 export class ApiError extends Error {
   constructor(
@@ -110,7 +113,10 @@ async function call<T>(method: "GET" | "POST", path: string, body?: object, sign
 }
 
 export const api = {
-  join: (name: string) => call<{ token: string; me: Me }>("POST", "/join", { name }),
+  challenge: (wallet: string) => call<Challenge>("POST", "/challenge", { wallet }),
+  login: (body: { wallet: string; nonce: string; signature: number[]; name?: string }) =>
+    call<{ token: string; me: Me }>("POST", "/login", body),
+  logout: () => call<object>("POST", "/logout"),
   me: (signal: AbortSignal) => call<Me>("GET", "/me", undefined, signal),
   lobby: (signal: AbortSignal) => call<Lobby>("GET", "/lobby", undefined, signal),
   table: (id: string, signal: AbortSignal) => call<Table>("GET", `/tables/${id}`, undefined, signal),

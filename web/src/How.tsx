@@ -95,7 +95,7 @@ export function How({ lobby }: { lobby: Lobby | null }) {
       <section>
         <h2>What play $JUDAS means</h2>
         <p>
-          This version is free. You start with {amount(start_balance)} play $JUDAS, and you can refill when you can't afford a
+          This version is free. Your wallet only proves who you are: you sign a message, never a transaction. You start with {amount(start_balance)} play $JUDAS, and you can refill when you can't afford a
           seat. It isn't the coin, it has no money value, and you can't withdraw or trade it. Burning play $JUDAS removes it from
           the game and does nothing to the coin.
         </p>

@@ -60,6 +60,8 @@ pub struct Config {
     pub final_offset_ms: u64,
     pub chest_seed: u64,
     pub bots: bool,
+    /// The public address of the site. Wallets show it when they ask for a signature.
+    pub site_url: String,
     pub mint: Option<String>,
     pub team_wallet: Option<String>,
 }
@@ -78,6 +80,7 @@ impl Default for Config {
             final_offset_ms: 14 * 3_600_000,
             chest_seed: 0,
             bots: true,
+            site_url: "http://127.0.0.1:8787".into(),
             mint: None,
             team_wallet: None,
         }
@@ -102,7 +105,10 @@ fn bad<T>(message: &'static str) -> Res<T> {
     Err(Fault(StatusCode::BAD_REQUEST, message))
 }
 
-pub const NO_PLAYER: Fault = Fault(StatusCode::UNAUTHORIZED, "Pick a name to take a seat.");
+pub const NO_PLAYER: Fault = Fault(
+    StatusCode::UNAUTHORIZED,
+    "Connect your wallet to take a seat.",
+);
 pub const NO_TABLE: Fault = Fault(
     StatusCode::NOT_FOUND,
     "This table does not exist or has closed.",
@@ -124,6 +130,9 @@ pub struct Player {
     pub id: String,
     pub name: String,
     pub bot: bool,
+    /// Shown only to its owner: it would tie a public record to someone's money.
+    #[serde(default)]
+    pub wallet: Option<String>,
     pub balance: u64,
     /// The regular table this player sits at, until it is settled.
     pub table: Option<String>,
@@ -231,7 +240,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// `rand::rng()` is a cryptographically secure generator seeded by the operating system.
-fn random_hex(bytes: usize) -> String {
+pub fn random_hex(bytes: usize) -> String {
     let mut buf = vec![0; bytes];
     rand::rng().fill_bytes(&mut buf);
     hex(&buf)
@@ -270,7 +279,31 @@ impl Game {
         }
     }
 
-    pub fn join(&mut self, name: &str) -> Res<(String, String)> {
+    /// The player who signs in with this wallet, if it has been here before.
+    pub fn wallet_player(&self, wallet: &str) -> Option<&Player> {
+        self.players
+            .values()
+            .find(|p| p.wallet.as_deref() == Some(wallet))
+    }
+
+    /// Signs in a wallet whose signature has been checked. A new wallet needs a name, which it keeps.
+    pub fn login(&mut self, wallet: &str, name: Option<&str>) -> Res<(String, String)> {
+        let id = match self.wallet_player(wallet) {
+            Some(p) => p.id.clone(),
+            None => self.join(wallet, name.unwrap_or_default())?,
+        };
+        // One session per wallet: signing in somewhere else ends the old one.
+        self.logout(&id);
+        let token = random_hex(32);
+        self.tokens.insert(sha_hex(&token), id.clone());
+        Ok((token, id))
+    }
+
+    pub fn logout(&mut self, player: &str) {
+        self.tokens.retain(|_, id| id != player);
+    }
+
+    fn join(&mut self, wallet: &str, name: &str) -> Res<String> {
         let name = name.trim();
         if !(2..=16).contains(&name.chars().count())
             || !name
@@ -300,9 +333,8 @@ impl Game {
             ));
         }
         let id = self.add_player(name.into(), false);
-        let token = random_hex(32);
-        self.tokens.insert(sha_hex(&token), id.clone());
-        Ok((token, id))
+        self.players.get_mut(&id).unwrap().wallet = Some(wallet.into());
+        Ok(id)
     }
 
     /// Makes room when the house is full: accounts that never played go first.
@@ -327,6 +359,7 @@ impl Game {
                 id: id.clone(),
                 name,
                 bot,
+                wallet: None,
                 balance: self.config.start_balance,
                 table: None,
                 record: Record::default(),
@@ -738,7 +771,10 @@ mod tests {
 
     fn players(g: &mut Game, n: usize) -> Vec<String> {
         (0..n)
-            .map(|i| g.join(&format!("player {i}")).unwrap().1)
+            .map(|i| {
+                let (wallet, name) = (format!("wallet {i}"), format!("player {i}"));
+                g.login(&wallet, Some(&name)).unwrap().1
+            })
             .collect()
     }
 
@@ -920,7 +956,7 @@ mod tests {
     #[test]
     fn names_are_clean_and_unique() {
         let mut g = game(false);
-        g.join("Peter").unwrap();
+        g.join("w1", "Peter").unwrap();
         for name in [
             "PETER",
             "x",
@@ -929,9 +965,23 @@ mod tests {
             "seventeen letters",
             "\u{3164}\u{3164}",
         ] {
-            assert!(g.join(name).is_err(), "{name}");
+            assert!(g.join("w2", name).is_err(), "{name}");
         }
-        g.join("Phản Bội").unwrap();
+        g.join("w3", "Phản Bội").unwrap();
+    }
+
+    #[test]
+    fn a_wallet_is_one_player_with_one_session() {
+        let mut g = game(false);
+        assert!(g.login("w1", None).is_err(), "a new wallet needs a name");
+        let (old, id) = g.login("w1", Some("Peter")).unwrap();
+        let (new, same) = g.login("w1", Some("Another name")).unwrap();
+        assert_eq!(id, same);
+        assert_eq!(g.players[&id].name, "Peter");
+        assert_eq!(g.who(&old), Err(NO_PLAYER));
+        assert_eq!(g.who(&new), Ok(id.clone()));
+        g.logout(&id);
+        assert_eq!(g.who(&new), Err(NO_PLAYER));
     }
 
     #[test]

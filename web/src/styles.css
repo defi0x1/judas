@@ -79,6 +79,11 @@ input::placeholder { color: var(--muted); }
 }
 .wallet-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wallet .icon { color: var(--amber); }
+.account { position: relative; min-width: 0; }
+.account summary { cursor: pointer; list-style: none; }
+.account summary::-webkit-details-marker { display: none; }
+.account summary:hover { border-color: var(--edge); }
+.account-menu { position: absolute; right: 0; top: 46px; min-width: 200px; display: grid; gap: 8px; }
 
 .strip {
   display: flex; align-items: center; gap: 22px; margin: 0 16px; padding: 0 12px; height: 38px; flex: none;
@@ -122,9 +127,13 @@ input::placeholder { color: var(--muted); }
   background: var(--panel); color: var(--text);
 }
 .sign-in::backdrop { background: rgb(10 4 9 / .75); }
-.sign-in form { display: grid; gap: 10px; }
+.sign-in form, .connect { display: grid; gap: 10px; }
 .sign-in h2 { font-size: 22px; }
 .sign-in .btn { margin-top: 6px; }
+.sign-in .wallet-choice { justify-content: flex-start; gap: 12px; margin: 0; }
+.wallet-choice img { width: 26px; height: 26px; border-radius: 6px; }
+.waiting { margin-top: 12px; color: var(--amber); }
+.sign-in > .bad { margin-top: 12px; }
 .close { position: absolute; top: 14px; right: 14px; padding: 10px; display: flex; }
 
 /* The long table */
