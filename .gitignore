@@ -1,0 +1,9 @@
+target/
+data/
+node_modules/
+web/dist/
+.env
+.env.*
+!.env.example
+*keypair*.json
+.DS_Store
