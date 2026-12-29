@@ -1,5 +1,4 @@
-import "@fontsource/sansita/400.css";
-import "@fontsource/sansita/700.css";
+import "@fontsource-variable/geist";
 import "./styles.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

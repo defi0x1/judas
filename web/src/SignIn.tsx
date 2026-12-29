@@ -49,7 +49,7 @@ export function SignIn({ onClose, onJoined }: { onClose: () => void; onJoined: (
 
   return (
     <dialog ref={dialog} className="sign-in" onClose={onClose} aria-labelledby="sign-in-title">
-      <button type="button" className="close" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
+      <button type="button" className="close" aria-label="Close" onClick={onClose}><Icon name="betray" /></button>
       {connected?.challenge.new ? (
         <form onSubmit={(e) => { e.preventDefault(); void attempt(() => enter(connected, name.trim().normalize("NFC"))); }}>
           <h2 id="sign-in-title">Pick a name</h2>

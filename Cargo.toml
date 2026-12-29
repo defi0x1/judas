@@ -3,7 +3,7 @@ name = "judas"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "Five seats, one secret vote. The live betrayal game behind $JUDAS."
+description = "A five-player betrayal game for the coin $JUDAS."
 
 [dependencies]
 axum = "0.8"

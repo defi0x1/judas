@@ -6,7 +6,7 @@ import { LobbyPage } from "./LobbyPage";
 import { amount, isAddress } from "./logic";
 import { SignIn } from "./SignIn";
 import { TablePage } from "./TablePage";
-import { Icon, Link, Offline, Portrait, type Shell } from "./ui";
+import { Icon, Link, Offline, Avatar, type Shell } from "./ui";
 
 type Action = () => Promise<void>;
 
@@ -68,10 +68,9 @@ export function App() {
     <>
       <header className="nav">
         <Link to="/" className="logo">
-          <svg viewBox="0 0 24 28" aria-hidden="true">
-            <path d="M12 0c4 5 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2-6 6-11Z" fill="var(--red)" />
-            <path d="M8 18h8v7H8Z" fill="var(--text)" />
-            <path d="M3 25h18v3H3Z" fill="var(--amber)" />
+          <svg viewBox="0 0 22 28" aria-hidden="true">
+            <path d="M5 2h12a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="var(--text)" />
+            <path d="M20 5v18a3 3 0 0 1-3 3H5a3 3 0 0 1-2.700-1.700L19.500 3.300c.3.500.5 1.100.5 1.700Z" fill="var(--red)" />
           </svg>
           <span>JUDAS</span>
         </Link>
@@ -89,9 +88,8 @@ export function App() {
           {player ? (
             <details className="account" key={path}>
               <summary className="wallet" aria-label={`${player.name}, ${amount(player.balance)} play $JUDAS. Account menu`}>
-                <Portrait id={player.id} />
+                <Avatar player={player} />
                 <span className="wallet-name">{player.name}</span>
-                <Icon name="coin" />
                 <b className="num">{amount(player.balance)}</b>
               </summary>
               <div className="panel account-menu">
@@ -108,7 +106,7 @@ export function App() {
 
       {player?.final_table && player.final_table !== tableId && (
         <Link to={`/t/${player.final_table}`} className="banner final">
-          <Icon name="flame" /> You are in tonight's final. Go and vote now.
+          You are in tonight's final. Vote now.
         </Link>
       )}
       {player?.table && player.table !== tableId && (
@@ -136,7 +134,7 @@ export function App() {
       {problem && (
         <div className="problem" role="alert">
           {problem}
-          <button aria-label="Dismiss" onClick={() => setProblem(null)}><Icon name="close" /></button>
+          <button aria-label="Dismiss" onClick={() => setProblem(null)}><Icon name="betray" /></button>
         </div>
       )}
       {signIn && <SignIn onClose={() => setSignIn(null)} onJoined={(t) => joined(t, signIn.then)} />}

@@ -18,32 +18,15 @@ const BOT_STEP_MS: u64 = 1_500;
 const BLANK: [char; 4] = ['\u{115f}', '\u{1160}', '\u{3164}', '\u{ffa0}'];
 
 const BOTS: [&str; 16] = [
-    "paperhandz",
-    "exit_liquidity",
-    "wen_silver",
-    "jeet_mcjeet",
-    "loyal_larry",
-    "ser_trustme",
-    "bagholder_bob",
-    "kiss_of_death",
-    "thirty_coins",
-    "not_judas",
-    "probably_judas",
-    "diamond_dana",
-    "rug_enjoyer",
-    "alpha_leaker",
-    "gm_betrayer",
-    "honest_abe",
+    "atlas", "birch", "cobalt", "delta", "ember", "falcon", "granite", "harbor", "indigo",
+    "juniper", "kestrel", "lumen", "mistral", "north", "onyx", "piper",
 ];
-const BOT_LINES: [&str; 8] = [
-    "all loyal, easy, nobody be weird",
-    "i have never betrayed anyone (today)",
-    "watching you, seat one",
-    "if we all hold we all eat",
-    "someone here is lying",
-    "trust me ser",
-    "loyal. screenshot this",
-    "why is everyone so quiet",
+const BOT_LINES: [&str; 5] = [
+    "Voting loyal.",
+    "Loyal pays if we all hold.",
+    "Who is thinking about it?",
+    "I have been loyal so far.",
+    "Good luck, everyone.",
 ];
 
 #[derive(Clone, Debug)]

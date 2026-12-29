@@ -1,104 +1,61 @@
-import type { Lobby, Player, Result, Vote } from "./api";
+import type { Lobby } from "./api";
 import { amount } from "./logic";
-import { Scene } from "./Scene";
-
-const NAMES = ["Ana", "Ben", "Chi", "Dan", "Eva", "Finn", "Gia", "Hugo", "Ivy"];
-const cast = (n: number): Player[] =>
-  Array.from({ length: n }, (_, i) => ({ id: `how-${i}`, name: NAMES[i] ?? `Player ${i + 1}`, bot: false }));
 
 export function How({ lobby }: { lobby: Lobby | null }) {
-  if (!lobby) return <main className="lost"><p>Loading the rules</p></main>;
+  if (!lobby) return <main className="lost"><p>Loading</p></main>;
   const { seats, stake, vote_secs, start_balance, final_seats, final_vote_secs, final_min_tables } = lobby.config;
   const half = Math.floor(stake / 2);
-  const players = cast(seats);
-  const share = Math.floor(stake / (seats - 2));
-
-  const example = (judases: number[], judas: number, loyal: number) => {
-    const votes = players.map((p, i) => {
-      const vote: Vote = judases.includes(i) ? "betray" : "loyal";
-      return { player: p.id, vote, nonce: null, delta: vote === "betray" ? judas : loyal };
-    });
-    const result: Result = { outcome: "all_loyal", votes, burned: 0, to_chest: 0, ended_at: 0 };
-    return <Scene seats={seats} players={players} result={result} shown={seats} settled />;
-  };
 
   return (
     <main className="how">
-      <h1>How JUDAS works</h1>
+      <h1>How it works</h1>
       <p className="lead">
-        {seats} players each put {amount(stake)} play $JUDAS on a table. You have {vote_secs} seconds to talk and vote
-        LOYAL or BETRAY in secret. Then the cards turn over, one by one, and the votes decide what each player walks away with.
+        {seats} players each stake {amount(stake)} play $JUDAS. They have {vote_secs} seconds to talk and vote loyal or betray in
+        secret. Votes are then revealed together.
       </p>
 
       <section>
-        <h2>Everyone is loyal</h2>
-        <p>Every player gets their {amount(stake)} back.</p>
-        {example([], 0, 0)}
-      </section>
-      <section>
-        <h2>Exactly one Judas</h2>
-        <p>The Judas takes half of every other stake: {amount(half * (seats - 1))} in total. Everyone else loses {amount(half)}.</p>
-        {example([1], half * (seats - 1), -half)}
-      </section>
-      <section>
-        <h2>Two or more Judases</h2>
+        <h2>Payouts</h2>
+        <table>
+          <thead><tr><th>Votes</th><th>Betrayers</th><th>Loyal players</th></tr></thead>
+          <tbody>
+            <tr><td>All loyal</td><td>None</td><td>Stake returned</td></tr>
+            <tr><td>One betrays</td><td className="up">+{amount(half * (seats - 1))}</td><td className="down">{"\u2212"}{amount(half)}</td></tr>
+            <tr><td>Two or more betray</td><td className="down">{"\u2212"}{amount(stake)} each</td><td className="up">Share 50% of the lost stakes</td></tr>
+          </tbody>
+        </table>
         <p>
-          They lose their whole stake. Of that, 50% goes to the loyal players, 25% is burned and 25% goes into the chest called
-          30 pieces of silver. With two Judases, each loyal player gains {amount(share)}.
+          Of the stakes lost by two or more betrayers, 25% is burned and 25% goes to the final chest. A vote can't be changed. No
+          vote in time counts as loyal.
         </p>
-        {example([1, 3], -stake, share)}
       </section>
-      <p>A vote can't be changed once it is sealed. If you don't vote in time, you count as loyal.</p>
 
       <section>
-        <h2>The nightly final</h2>
+        <h2>Daily final</h2>
         <p>
-          The {final_seats} best players of the day, with at least {final_min_tables} tables played, vote over the chest. They
-          have {final_vote_secs} seconds and put in no stake.
+          The top {final_seats} players of the day, with at least {final_min_tables} public tables, vote over the chest in{" "}
+          {final_vote_secs} seconds. They stake nothing.
         </p>
         <ul>
-          <li><b>Nobody betrays:</b> the whole chest is burned.</li>
-          <li><b>One Judas:</b> takes half. The other half is burned.</li>
-          <li><b>Two or more:</b> the loyal players split half. The other half is burned.</li>
+          <li><b>All loyal:</b> the chest is burned.</li>
+          <li><b>One betrays:</b> that player takes half. The rest is burned.</li>
+          <li><b>Two or more betray:</b> loyal players split half. The rest is burned.</li>
         </ul>
-        <p>If fewer than {final_seats} players qualify, the chest stays for the next final.</p>
+        <p>With fewer than {final_seats} qualified players, the chest rolls over.</p>
       </section>
 
       <section>
         <h2>Friends tables</h2>
-        <p>
-          They are reachable only by link and play with the same stakes, but don't count towards tonight's {final_seats}, records
-          or leaderboards. Any table that doesn't fill within 15 minutes closes and refunds everyone.
-        </p>
+        <p>Joined by link only. Same stakes, but not counted in rankings or the final. Tables that don't fill in 15 minutes are refunded.</p>
       </section>
 
       <section>
-        <h2>Where the money goes</h2>
-        <div className="flows">
-          <div>
-            <h3>On the tables</h3>
-            <p>
-              Play $JUDAS only. Every stake goes back to players, into the chest, or is burned. The team takes no cut of any
-              table.
-            </p>
-          </div>
-          <div>
-            <h3>From the coin</h3>
-            <p>
-              When people trade the $JUDAS coin on pump.fun, creator fees go to the team. That is the team's revenue. It never
-              touches a table.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <h2>What play $JUDAS means</h2>
+        <h2>Money</h2>
         <p>
-          This version is free. Your wallet only proves who you are: you sign a message, never a transaction. You start with {amount(start_balance)} play $JUDAS, and you can refill when you can't afford a
-          seat. It isn't the coin, it has no money value, and you can't withdraw or trade it. Burning play $JUDAS removes it from
-          the game and does nothing to the coin.
+          This version uses free play $JUDAS with no money value. You start with {amount(start_balance)} and can refill when you
+          run out. Your wallet only signs a message to log in, never a transaction.
         </p>
+        <p>The team takes nothing from tables. After launch, its revenue is the creator fee from trading $JUDAS on pump.fun.</p>
       </section>
     </main>
   );

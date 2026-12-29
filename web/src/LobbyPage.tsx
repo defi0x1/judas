@@ -2,13 +2,13 @@ import { useState } from "react";
 import { ApiError, api, type Lobby, type TableCard } from "./api";
 import { go, useNow, usePoll } from "./hooks";
 import { ago, amount, isAddress, outcomeSentence, usd } from "./logic";
-import { Delta, Scene } from "./Scene";
-import { Countdown, Icon, Link, Name, Portrait, type Shell } from "./ui";
+import { Delta } from "./Scene";
+import { Avatar, Countdown, Icon, Link, Name, type Shell } from "./ui";
 
 export function LobbyPage({ shell, failed }: { shell: Shell; failed: boolean }) {
   const { lobby, me, busy, run } = shell;
   const [tab, setTab] = useState<"live" | "revealed">("live");
-  if (!lobby) return <main className="lost"><p>{failed ? "The tables will show up as soon as the server answers." : "Setting the table"}</p></main>;
+  if (!lobby) return <main className="lost"><p>{failed ? "Waiting for the server" : "Loading"}</p></main>;
 
   const { config } = lobby;
   const inLine = lobby.contenders.filter((c) => c.qualified).slice(0, config.final_seats);
@@ -21,10 +21,10 @@ export function LobbyPage({ shell, failed }: { shell: Shell; failed: boolean }) 
           <section className="hero">
             <div className="hero-top">
               <div>
-                <h1>Betray alone and take half of everyone's stake</h1>
+                <h1>Five players. One secret vote.</h1>
                 <p>
-                  {config.seats} players each put {amount(config.stake)} play $JUDAS on the table, talk, then secretly vote loyal or
-                  betray. If two or more betray, they lose it all.
+                  Each player stakes {amount(config.stake)} play $JUDAS and votes loyal or betray. A lone betrayer takes half of
+                  every other stake. Two or more lose everything.
                 </p>
                 <div className="actions">
                   {me?.table ? (
@@ -50,20 +50,23 @@ export function LobbyPage({ shell, failed }: { shell: Shell; failed: boolean }) 
                   </>
                 ) : (
                   <>
-                    <h2>30 pieces of silver</h2>
+                    <h2>Final chest</h2>
                     <p className="chest-big num">{amount(lobby.chest)}</p>
-                    <p>in the chest. Final in <b><Countdown to={lobby.next_final} /></b></p>
-                    {lobby.last_final && <Link to={`/t/${lobby.last_final}`} className="quiet">See the last final</Link>}
+                    <p>Next final in <b><Countdown to={lobby.next_final} /></b></p>
+                    {lobby.last_final && <Link to={`/t/${lobby.last_final}`} className="quiet">Last final</Link>}
                   </>
                 )}
               </div>
             </div>
-            <Scene seats={config.final_seats} players={inLine} bare />
-            <p className="caption">
-              {inLine.length === 0
-                ? `${config.final_seats} seats at tonight's final, all still free.`
-                : `${inLine.length} of ${config.final_seats} seats at tonight's final are taken, for now.`}
-            </p>
+            <div className="line">
+              <span>Tonight's final <b className="num">{inLine.length} of {config.final_seats}</b> qualified</span>
+              <span className="line-seats">
+                {Array.from({ length: config.final_seats }, (_, i) => {
+                  const p = inLine[i];
+                  return p ? <Avatar key={p.id} player={p} /> : <span key={i} className="free" />;
+                })}
+              </span>
+            </div>
           </section>
 
           <section className="feed">
@@ -71,18 +74,18 @@ export function LobbyPage({ shell, failed }: { shell: Shell; failed: boolean }) 
               <button aria-pressed={tab === "live"} onClick={() => setTab("live")}>
                 Live tables <span className="count num">{lobby.tables.length}</span>
               </button>
-              <button aria-pressed={tab === "revealed"} onClick={() => setTab("revealed")}>Just revealed</button>
+              <button aria-pressed={tab === "revealed"} onClick={() => setTab("revealed")}>Results</button>
             </div>
             {tab === "live" ? (
               lobby.tables.length === 0 ? (
-                <p className="nothing">No table is open right now. Take a seat and you open one.</p>
+                <p className="nothing">No open tables. Take a seat to start one.</p>
               ) : (
                 <div className="cards">
                   {lobby.tables.map((t) => <LiveCard key={t.id} table={t} shell={shell} />)}
                 </div>
               )
             ) : lobby.recent.length === 0 ? (
-              <p className="nothing">No votes revealed yet. The first ones show up here.</p>
+              <p className="nothing">No results yet.</p>
             ) : (
               lobby.recent.map((t) => <Revealed key={t.id} table={t} />)
             )}
@@ -92,7 +95,7 @@ export function LobbyPage({ shell, failed }: { shell: Shell; failed: boolean }) 
         <aside className="side">
           <Coin mint={config.mint} teamWallet={config.team_wallet} />
           <Contenders lobby={lobby} />
-          <Board title="Biggest Judases" empty="Nobody has betrayed alone yet." rows={lobby.judases} value={(p) => p.steals} unit={["steal", "steals"]} />
+          <Board title="Top betrayers" empty="No lone betrayals yet." rows={lobby.judases} value={(p) => p.steals} unit={["win", "wins"]} />
           <Board title="Most loyal" empty="No loyal votes yet." rows={lobby.loyalists} value={(p) => p.loyal} unit={["loyal vote", "loyal votes"]} />
         </aside>
       </main>
@@ -107,12 +110,12 @@ function Strip({ recent }: { recent: TableCard[] }) {
     return vote && player ? [{ id: t.id, player, delta: vote.delta }] : [];
   });
   return (
-    <div className="strip" role="region" aria-label="Recent Judases" tabIndex={0}>
-      <span className="strip-icon"><Icon name="dagger" /></span>
-      {wins.length === 0 && <span className="muted">Nobody got away with it lately.</span>}
+    <div className="strip" role="region" aria-label="Recent lone betrayals" tabIndex={0}>
+      <span className="muted">Latest wins</span>
+      {wins.length === 0 && <span className="muted">None yet</span>}
       {wins.map((w) => (
         <Link key={w.id} to={`/t/${w.id}`}>
-          <Portrait id={w.player.id} />@{w.player.name}
+          <Avatar player={w.player} />{w.player.name}
           {w.player.bot && <span className="bot">bot</span>}
           <Delta n={w.delta} />
         </Link>
@@ -137,7 +140,7 @@ function LiveCard({ table, shell: { me, busy, run } }: { table: TableCard; shell
       <Link to={to} className="bench">
         {Array.from({ length: table.seats }, (_, i) => {
           const p = table.players[i];
-          return p ? <Portrait key={p.id} id={p.id} /> : <span key={i} className="free" />;
+          return p ? <Avatar key={p.id} player={p} /> : <span key={i} className="free" />;
         })}
         <span className="sr">See who is at this table</span>
       </Link>
@@ -164,7 +167,7 @@ function Revealed({ table }: { table: TableCard }) {
   const judas = table.players.find((p) => result.votes.some((v) => v.player === p.id && v.vote === "betray"));
   return (
     <article className="post">
-      {judas ? <Portrait id={judas.id} /> : <span className="face all-loyal"><Icon name="heart" /></span>}
+      {judas ? <Avatar player={judas} /> : <span className="avatar all-loyal"><Icon name="loyal" /></span>}
       <div>
         <p className="post-by">
           {judas ? <Name player={judas} /> : <span className="name">Everyone</span>}
@@ -176,8 +179,8 @@ function Revealed({ table }: { table: TableCard }) {
             const p = table.players.find((x) => x.id === v.player);
             return (
               <li key={v.player} className={v.vote}>
-                <Portrait id={v.player} />
-                <Icon name={v.vote === "betray" ? "dagger" : "heart"} />
+                {p && <Avatar player={p} />}
+                <Icon name={v.vote} />
                 <span className="sr">{p?.name} voted {v.vote}</span>
                 {p?.bot && <span className="bot">bot</span>}
                 <Delta n={v.delta} />
@@ -193,14 +196,14 @@ function Revealed({ table }: { table: TableCard }) {
 function Contenders({ lobby: { contenders, config } }: { lobby: Lobby }) {
   return (
     <section className="panel">
-      <h2>Tonight's {config.final_seats}</h2>
-      <p className="muted">Best results today, from at least {config.final_min_tables} tables.</p>
-      {contenders.length === 0 && <p className="nothing">Nobody has played today. One table puts you on this list.</p>}
+      <h2>Final standings</h2>
+      <p className="muted">Top {config.final_seats} by winnings today, minimum {config.final_min_tables} tables.</p>
+      {contenders.length === 0 && <p className="nothing">No games today.</p>}
       <ol>
         {contenders.slice(0, config.final_seats).map((c, i) => (
           <li key={c.id}>
             <span className="rank num">{i + 1}</span>
-            <Portrait id={c.id} />
+            <Avatar player={c} />
             <span className="grow">
               <Name player={c} />
               <span className={c.qualified ? "in" : "muted"}>
@@ -230,7 +233,7 @@ function Board({ title, empty, rows, value, unit }: {
       <ol>
         {ranked.map((p) => (
           <li key={p.id}>
-            <Portrait id={p.id} />
+            <Avatar player={p} />
             <span className="grow"><Name player={p} /></span>
             <span><b className="num">{amount(value(p))}</b> <span className="muted">{unit[value(p) === 1 ? 0 : 1]}</span></span>
           </li>

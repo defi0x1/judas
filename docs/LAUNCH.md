@@ -18,7 +18,7 @@ The game does not measure these for you. Keep a copy of the save file each day a
 
 ## 2. Build the first cast
 
-- Post 5 to 10 real reveals. Lead with the villain, then the link.
+- Post 5 to 10 real reveals. Name the betrayer and link the table.
 - Invite 13 known traders to one final and stream it.
 - Tell people the date of the launch. Do not hint at price.
 
@@ -36,9 +36,9 @@ The game does not measure these for you. Keep a copy of the save file each day a
 
 | When | Do |
 |---|---|
-| Hour 0 to 6 | Reply to everyone. Post every lone Judas |
+| Hour 0 to 6 | Reply to everyone. Post every lone betrayal |
 | First night | Stream the final. Clip the reveal |
-| Day 2 | Rematch: last night's Judas against the people they robbed |
+| Day 2 | Rematch: last night's betrayer against the same table |
 | Day 3 | Post the honest numbers: players, burned, fees earned |
 
 Fees usually fall fast. One project we studied earned 63% of its first eight days of fees in the first two. Do not budget from day one.

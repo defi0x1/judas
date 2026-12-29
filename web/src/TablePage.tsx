@@ -3,7 +3,7 @@ import { api, type Player, type Result, type Table, type Vote } from "./api";
 import { go, syncClock, useNow, usePoll } from "./hooks";
 import { type SealCheck, amount, checkSeals, clock, outcomeSentence } from "./logic";
 import { Delta, Scene } from "./Scene";
-import { Icon, Link, Name, Offline, Portrait, type Shell } from "./ui";
+import { Avatar, Icon, Link, Name, Offline, type Shell } from "./ui";
 
 export function TablePage({ id, shell }: { id: string; shell: Shell }) {
   const [over, setOver] = useState(false);
@@ -32,13 +32,13 @@ export function TablePage({ id, shell }: { id: string; shell: Shell }) {
   if (gone) {
     return (
       <main className="lost">
-        <h1>This table is gone</h1>
+        <h1>Table not found</h1>
         <p>A table that doesn't fill within 15 minutes closes and every stake goes back. The link could also be wrong.</p>
         <Link to="/" className="btn main big">See live tables</Link>
       </main>
     );
   }
-  if (!table) return <main className="lost"><p>Finding the table</p>{error && <Offline />}</main>;
+  if (!table) return <main className="lost"><p>Loading</p>{error && <Offline />}</main>;
 
   const seated = table.players.some((p) => p.id === me?.id);
   const isFinal = table.kind === "final";
@@ -48,7 +48,7 @@ export function TablePage({ id, shell }: { id: string; shell: Shell }) {
         <section className="stage">
           <header className="stage-top">
             <h1>{title(table, Boolean(settled))}</h1>
-            <span className="pot"><Icon name="coin" />{isFinal ? "Chest" : "Pot"} <b className="num">{amount(table.pot)}</b></span>
+            <span className="pot">{isFinal ? "Chest" : "Pot"} <b className="num">{amount(table.pot)}</b></span>
           </header>
           {table.private && <p className="note">Friends table: same stakes, but it doesn't count towards tonight's final, records or leaderboards.</p>}
           <Scene
@@ -71,10 +71,10 @@ export function TablePage({ id, shell }: { id: string; shell: Shell }) {
 
 function title(table: Table, settled: boolean): string {
   if (table.phase === "open") return "Waiting for players";
-  if (table.phase === "voting") return table.kind === "final" ? "Tonight's final" : "Loyal or betray?";
-  if (!settled) return "Turning the cards";
-  if (table.result?.outcome === "lone_judas") return "One Judas at the table";
-  return table.result?.outcome === "all_loyal" ? "Nobody betrayed" : "Judases caught";
+  if (table.phase === "voting") return table.kind === "final" ? "Tonight's final" : "Voting";
+  if (!settled) return "Revealing votes";
+  if (table.result?.outcome === "lone_judas") return "One betrayer";
+  return table.result?.outcome === "all_loyal" ? "All loyal" : "Betrayers caught";
 }
 
 type PanelProps = { table: Table; seated: boolean; shell: Shell; set: (table: Table) => void };
@@ -153,11 +153,11 @@ function VotePanel({ table, seated, shell: { busy, run }, set }: PanelProps) {
         <span>{sealed} of {table.seats} votes sealed</span>
       </div>
       {!seated ? (
-        <p className="lead">You are watching. The cards turn when everyone has voted or time runs out.</p>
+        <p className="lead">You are watching. Votes are revealed when everyone has voted or time runs out.</p>
       ) : table.my_vote ? (
         <p className={`my-vote ${table.my_vote}`}>
-          <Icon name={table.my_vote === "betray" ? "dagger" : "heart"} />
-          <span>You voted {table.my_vote === "betray" ? "BETRAY" : "LOYAL"}. It's sealed, and the other players can't see it until the cards turn.</span>
+          <Icon name={table.my_vote} />
+          <span>You voted {table.my_vote}. The vote is sealed until the reveal.</span>
         </p>
       ) : (
         <>
@@ -167,7 +167,7 @@ function VotePanel({ table, seated, shell: { busy, run }, set }: PanelProps) {
                 key={vote} className={`choice ${vote}`} aria-pressed={pick?.vote === vote}
                 disabled={busy || left <= 0} onClick={() => tap(vote)}
               >
-                <span className="choice-name"><Icon name={vote === "betray" ? "dagger" : "heart"} />{vote === "betray" ? "BETRAY" : "LOYAL"}</span>
+                <span className="choice-name"><Icon name={vote} />{vote === "betray" ? "Betray" : "Loyal"}</span>
                 <span>{lines[vote]}</span>
                 <b className="confirm">{pick?.vote === vote ? "Tap again to seal it" : `Vote ${vote}`}</b>
               </button>
@@ -183,7 +183,7 @@ function VotePanel({ table, seated, shell: { busy, run }, set }: PanelProps) {
 function DonePanel({ table, result, shell: { busy, run } }: { table: Table; result: Result; shell: Shell }) {
   const sentence = outcomeSentence(table, result);
   const share = `https://x.com/intent/post?${new URLSearchParams({
-    text: `${sentence}\n\nWould you have betrayed? $JUDAS`,
+    text: `${sentence}\n\n$JUDAS`,
     url: `${location.origin}/t/${table.id}`,
   })}`;
   const again = async () => go(`/t/${(await (table.private ? api.openFriends() : api.quick())).id}`);
@@ -195,7 +195,7 @@ function DonePanel({ table, result, shell: { busy, run } }: { table: Table; resu
           const player = seatOf(table, v.player);
           return (
             <li key={v.player}>
-              <Portrait id={v.player} />
+              <Avatar player={player} />
               <span className="grow">
                 <Name player={player} />
                 <span className={v.vote}>{v.nonce === null ? "Didn't vote, counts as loyal" : v.vote === "betray" ? "Betrayed" : "Loyal"}</span>
@@ -262,15 +262,15 @@ function Chat({ table, canTalk, shell: { busy, run }, set }: { table: Table; can
 
   return (
     <section className="panel chat">
-      <h2>Table talk</h2>
+      <h2>Chat</h2>
       <ul
         ref={list} tabIndex={0} aria-label="Messages"
         onScroll={(e) => { const l = e.currentTarget; atEnd.current = l.scrollHeight - l.scrollTop - l.clientHeight < 40; }}
       >
-        {table.chat.length === 0 && <li className="muted">{table.phase === "done" ? "Nobody said a word." : "Silence so far. Someone should promise loyalty."}</li>}
+        {table.chat.length === 0 && <li className="muted">{table.phase === "done" ? "No messages." : "No messages yet."}</li>}
         {table.chat.map((m) => (
           <li key={`${m.at}${m.player}`}>
-            <Portrait id={m.player} />
+            <Avatar player={{ id: m.player, name: m.name }} />
             <span><Name player={{ name: m.name, bot: seatOf(table, m.player).bot }} /> {m.text}</span>
           </li>
         ))}
@@ -283,7 +283,7 @@ function Chat({ table, canTalk, shell: { busy, run }, set }: { table: Table; can
             if (said) run(async () => { set(await api.chat(table.id, said)); setText(""); });
           }}
         >
-          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={120} aria-label="Message" placeholder="Say something" autoComplete="off" />
+          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={120} aria-label="Message" placeholder="Message" autoComplete="off" />
           <button className="btn" disabled={busy || !text.trim()}>Send</button>
         </form>
       )}
