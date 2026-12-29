@@ -90,7 +90,7 @@ JUDAS is not made by or connected with pump.fun.
 You need macOS or Linux, [Rust](https://rustup.rs) 1.88 or newer, [Node.js](https://nodejs.org) 22 or newer, and a browser with a Solana wallet such as [Phantom](https://phantom.com/download).
 
 ```sh
-git clone git@github.com:defi0x1/judas.git
+git clone https://github.com/defi0x1/judas.git
 cd judas
 (cd web && npm ci && npm run build)
 CHEST_SEED=5000 FINAL_EVERY_MIN=10 FINAL_AT_MIN=0 cargo run --release

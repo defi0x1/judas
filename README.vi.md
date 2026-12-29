@@ -15,7 +15,7 @@ JUDAS là trò chơi phản bội trực tiếp đứng sau đồng coin **$JUDA
 Cần [Rust](https://rustup.rs) 1.88 trở lên và [Node.js](https://nodejs.org) 22 trở lên và trình duyệt có ví Solana như [Phantom](https://phantom.com/download).
 
 ```sh
-git clone git@github.com:defi0x1/judas.git
+git clone https://github.com/defi0x1/judas.git
 cd judas
 (cd web && npm ci && npm run build)
 cargo run --release
