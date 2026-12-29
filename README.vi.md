@@ -40,7 +40,6 @@ Mở <http://127.0.0.1:8787>. Bot ngồi vào ghế trống và luôn có nhãn.
 ## Kiến trúc
 
 ```mermaid
-%%{init: {"theme":"neutral"}}%%
 flowchart LR
     W[Ví Solana] -- tin nhắn đã ký --> UI[Web<br>React, TypeScript]
     UI -- JSON API --> S[server.rs]

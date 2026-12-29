@@ -40,7 +40,6 @@ Open <http://127.0.0.1:8787>. Bots fill empty seats and are labelled.
 ## Architecture
 
 ```mermaid
-%%{init: {"theme":"neutral"}}%%
 flowchart LR
     W[Solana wallet] -- signed message --> UI[Web app<br>React, TypeScript]
     UI -- JSON API --> S[server.rs]
